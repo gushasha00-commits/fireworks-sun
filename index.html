@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>深夜烟花会</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: #0a0a1a;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#fireworks-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ===== Stars ===== */
+.stars {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+.star {
+  position: absolute;
+  background: white;
+  border-radius: 50%;
+  animation: twinkle var(--d) ease-in-out infinite;
+  animation-delay: var(--delay);
+}
+@keyframes twinkle {
+  0%,100% { opacity: 0.3; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.8); }
+}
+
+/* ===== Sections ===== */
+.section {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+/* ===== Section 1: Title ===== */
+.title-text {
+  font-size: clamp(36px, 8vw, 64px);
+  font-weight: 900;
+  background: linear-gradient(135deg, #ff6b9d, #ffa07a, #ffd700, #ff6b9d);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-align: center;
+  animation: gradientShift 3s ease infinite;
+  text-shadow: none;
+  filter: drop-shadow(0 0 20px rgba(255,107,157,0.5));
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.title-text.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+@keyframes gradientShift {
+  0%,100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.title-sub {
+  font-size: clamp(16px, 3vw, 22px);
+  color: rgba(255,255,255,0.7);
+  margin-top: 20px;
+  letter-spacing: 4px;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 1.5s cubic-bezier(0.16, 1, 0.3, 1) 0.8s;
+}
+.title-sub.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 30px;
+  color: rgba(255,255,255,0.5);
+  font-size: 14px;
+  letter-spacing: 2px;
+  animation: bounce 2s ease infinite;
+}
+@keyframes bounce {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(10px); }
+}
+
+/* ===== Section 2: Fortune Drawing ===== */
+.section-title {
+  font-size: clamp(24px, 5vw, 36px);
+  color: #ffd700;
+  text-align: center;
+  margin-bottom: 12px;
+  letter-spacing: 2px;
+}
+.section-desc {
+  color: rgba(255,255,255,0.6);
+  text-align: center;
+  margin-bottom: 40px;
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+
+.fortune-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+  max-width: 380px;
+}
+
+.fortune-stick {
+  width: 60px;
+  height: 180px;
+  background: linear-gradient(180deg, #c41e3a 0%, #8b0000 50%, #c41e3a 100%);
+  border-radius: 8px;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 4px 15px rgba(196,30,58,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+  transition: transform 0.3s ease;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+.fortune-stick:hover { transform: translateY(-10px) scale(1.05); }
+.fortune-stick:active { transform: translateY(-10px) scale(1.05); }
+
+.fortune-stick .stick-label {
+  color: #ffd700;
+  font-size: 11px;
+  letter-spacing: 2px;
+  writing-mode: vertical-rl;
+}
+
+.fortune-stick.shaken {
+  animation: shake 0.6s ease;
+}
+@keyframes shake {
+  0%,100% { transform: rotate(0); }
+  20% { transform: rotate(-8deg); }
+  40% { transform: rotate(8deg); }
+  60% { transform: rotate(-5deg); }
+  80% { transform: rotate(5deg); }
+}
+
+/* Fortune result modal */
+.fortune-result {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: linear-gradient(135deg, #1a0a0a, #2d1111);
+  border: 2px solid #ffd700;
+  border-radius: 20px;
+  padding: 40px 30px;
+  z-index: 100;
+  text-align: center;
+  width: 85vw;
+  max-width: 350px;
+  box-shadow: 0 0 60px rgba(255,215,0,0.3);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fortune-result.show { transform: translate(-50%, -50%) scale(1); }
+
+.fortune-result .fortune-type {
+  font-size: 28px;
+  color: #ffd700;
+  font-weight: 900;
+  letter-spacing: 4px;
+  margin-bottom: 16px;
+}
+.fortune-result .fortune-msg {
+  font-size: 18px;
+  color: #fff;
+  line-height: 1.8;
+  margin-bottom: 24px;
+}
+.fortune-result .close-btn {
+  background: linear-gradient(135deg, #c41e3a, #8b0000);
+  border: none;
+  color: #fff;
+  padding: 10px 40px;
+  border-radius: 25px;
+  font-size: 16px;
+  cursor: pointer;
+  letter-spacing: 2px;
+}
+
+.overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.7);
+  z-index: 99;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.overlay.show { opacity: 1; pointer-events: auto; }
+
+/* ===== Section 3: Gift Blind Box ===== */
+.blindbox-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+  max-width: 400px;
+}
+
+.blindbox {
+  width: 100px;
+  height: 100px;
+  background: linear-gradient(135deg, #2d1b69, #1a0a3e);
+  border: 2px solid #9b59b6;
+  border-radius: 16px;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 20px rgba(155,89,182,0.3);
+  overflow: hidden;
+}
+.blindbox::before {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: conic-gradient(transparent, rgba(255,255,255,0.1), transparent, rgba(255,255,255,0.1), transparent);
+  animation: rotate 4s linear infinite;
+}
+@keyframes rotate { 100% { transform: rotate(360deg); } }
+
+.blindbox .box-inner {
+  position: relative;
+  z-index: 1;
+  background: #1a0a3e;
+  width: 88px; height: 88px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+}
+.blindbox:active { transform: scale(0.95); }
+
+.blindbox.opening {
+  animation: boxOpen 0.8s ease;
+}
+@keyframes boxOpen {
+  0% { transform: scale(1) rotate(0); }
+  25% { transform: scale(1.1) rotate(-5deg); }
+  50% { transform: scale(1.15) rotate(5deg); }
+  75% { transform: scale(1.1) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* Gift reveal */
+.gift-reveal {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: linear-gradient(135deg, #1a0a3e, #2d1b69);
+  border: 2px solid #e8a0ff;
+  border-radius: 20px;
+  padding: 36px 28px;
+  z-index: 100;
+  text-align: center;
+  width: 80vw;
+  max-width: 320px;
+  box-shadow: 0 0 60px rgba(155,89,182,0.4);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.gift-reveal.show { transform: translate(-50%, -50%) scale(1); }
+.gift-reveal .gift-icon { font-size: 64px; margin-bottom: 12px; }
+.gift-reveal .gift-name {
+  font-size: 22px;
+  color: #e8a0ff;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+.gift-reveal .gift-for {
+  font-size: 13px;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 20px;
+}
+.gift-reveal .gift-close {
+  background: linear-gradient(135deg, #9b59b6, #6c3483);
+  border: none; color: #fff;
+  padding: 10px 36px;
+  border-radius: 25px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* ===== Section 4: Cheer Up ===== */
+.cheer-text {
+  font-size: clamp(28px, 6vw, 42px);
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 3px;
+  line-height: 1.6;
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cheer-text.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.cheer-emoji {
+  font-size: 80px;
+  margin-bottom: 20px;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-15px); }
+}
+
+/* ===== Section 5: Prize Wheel ===== */
+.wheel-container {
+  position: relative;
+  width: 300px;
+  height: 300px;
+}
+
+.wheel-outer {
+  position: relative;
+  width: 100%; height: 100%;
+}
+
+#wheel-canvas {
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  box-shadow: 0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(255,107,157,0.2);
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 18px solid transparent;
+  border-right: 18px solid transparent;
+  border-top: 36px solid #ffd700;
+  filter: drop-shadow(0 0 8px rgba(255,215,0,0.6));
+  z-index: 10;
+  transition: transform 0.1s ease;
+}
+.wheel-pointer.spinning {
+  animation: pointerVibrate 0.05s linear infinite;
+}
+@keyframes pointerVibrate {
+  0%,100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(3px); }
+}
+
+.spin-btn {
+  margin-top: 36px;
+  background: linear-gradient(135deg, #ff6b9d, #c41e3a);
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  padding: 14px 50px;
+  border-radius: 30px;
+  letter-spacing: 4px;
+  cursor: pointer;
+  box-shadow: 0 6px 25px rgba(196,30,58,0.5);
+  transition: all 0.3s ease;
+}
+.spin-btn:active { transform: scale(0.95); }
+.spin-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+.wheel-result {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: linear-gradient(135deg, #1a0a0a, #2d1111);
+  border: 2px solid #ffd700;
+  border-radius: 20px;
+  padding: 36px 28px;
+  z-index: 100;
+  text-align: center;
+  width: 80vw;
+  max-width: 320px;
+  box-shadow: 0 0 60px rgba(255,215,0,0.3);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wheel-result.show { transform: translate(-50%, -50%) scale(1); }
+.wheel-result .prize-icon { font-size: 56px; margin-bottom: 10px; }
+.wheel-result .prize-label {
+  font-size: 15px;
+  color: rgba(255,255,255,0.5);
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+.wheel-result .prize-name {
+  font-size: 24px;
+  color: #ffd700;
+  font-weight: 700;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+}
+.wheel-result .prize-close {
+  background: linear-gradient(135deg, #ff6b9d, #c41e3a);
+  border: none; color: #fff;
+  padding: 10px 36px;
+  border-radius: 25px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* ===== Section 6: Final ===== */
+.final-text {
+  font-size: clamp(32px, 7vw, 48px);
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: 4px;
+  line-height: 1.5;
+  background: linear-gradient(135deg, #ffd700, #ffaa00, #ffd700);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: gradientShift 2s ease infinite;
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.final-text.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.money-rain {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+.money {
+  position: absolute;
+  font-size: 30px;
+  animation: moneyFall var(--fall-duration) linear infinite;
+  animation-delay: var(--fall-delay);
+  top: -60px;
+  left: var(--fall-x);
+}
+@keyframes moneyFall {
+  0% { transform: translateY(-60px) rotate(0deg); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 360px) {
+  .fortune-stick { width: 50px; height: 150px; }
+  .blindbox { width: 80px; height: 80px; }
+  .blindbox .box-inner { width: 70px; height: 70px; font-size: 32px; }
+  .wheel-container { width: 260px; height: 260px; }
+  #wheel-canvas { width: 260px; height: 260px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Stars -->
+<div class="stars" id="stars"></div>
+
+<!-- Fireworks Canvas -->
+<canvas id="fireworks-canvas"></canvas>
+
+<!-- Money Rain (hidden initially) -->
+<div class="money-rain" id="moneyRain"></div>
+
+<!-- Modal Overlay -->
+<div class="overlay" id="overlay"></div>
+
+<!-- ============ Section 1: Fireworks + Title ============ -->
+<section class="section" id="section1">
+  <div class="title-text" id="titleText">孙乖乖最可爱</div>
+  <div class="title-sub" id="titleSub">✨ 一场为你准备的深夜烟花 ✨</div>
+  <div class="scroll-hint">↓ 往下滑动有惊喜 ↓</div>
+</section>
+
+<!-- ============ Section 2: 抽签 ============ -->
+<section class="section" id="section2">
+  <div class="section-title">🎋 抽签环节</div>
+  <div class="section-desc">点击一支签，看看你的好运</div>
+  <div class="fortune-container" id="fortuneContainer"></div>
+</section>
+
+<!-- ============ Section 3: 盲盒 ============ -->
+<section class="section" id="section3">
+  <div class="section-title">🎁 礼物盲盒</div>
+  <div class="section-desc">点击盒子，看看里面是什么</div>
+  <div class="blindbox-container" id="blindboxContainer"></div>
+</section>
+
+<!-- ============ Section 4: 别气馁 ============ -->
+<section class="section" id="section4">
+  <div class="cheer-emoji">💪</div>
+  <div class="cheer-text" id="cheerText">别气馁<br>你超级棒的！</div>
+</section>
+
+<!-- ============ Section 5: 大转盘 ============ -->
+<section class="section" id="section5">
+  <div class="section-title">🎰 礼物大转盘</div>
+  <div class="section-desc">转一转，好运自然来</div>
+  <div class="wheel-container">
+    <div class="wheel-outer">
+      <div class="wheel-pointer" id="wheelPointer"></div>
+      <canvas id="wheel-canvas" width="300" height="300"></canvas>
+    </div>
+  </div>
+  <button class="spin-btn" id="spinBtn">开始转动</button>
+</section>
+
+<!-- ============ Section 6: 祝发财 ============ -->
+<section class="section" id="section6">
+  <div class="final-text" id="finalText">祝他发财<br>给我花 💰</div>
+</section>
+
+<!-- Fortune Result Modal -->
+<div class="fortune-result" id="fortuneResult">
+  <div class="fortune-type" id="fortuneType"></div>
+  <div class="fortune-msg" id="fortuneMsg"></div>
+  <button class="close-btn" id="fortuneClose">收下好运</button>
+</div>
+
+<!-- Gift Reveal Modal -->
+<div class="gift-reveal" id="giftReveal">
+  <div class="gift-icon" id="giftIcon"></div>
+  <div class="gift-name" id="giftName"></div>
+  <div class="gift-for">🎀 这些都是给莎莎的礼物 🎀</div>
+  <button class="gift-close" id="giftClose">知道了~</button>
+</div>
+
+<!-- Wheel Result Modal -->
+<div class="wheel-result" id="wheelResult">
+  <div class="prize-icon" id="prizeIcon"></div>
+  <div class="prize-label">🎉 恭喜获得 🎉</div>
+  <div class="prize-name" id="prizeName"></div>
+  <button class="prize-close" id="prizeClose">太棒了！</button>
+</div>
+
+<script>
+// ==================== STARS ====================
+(function createStars() {
+  const container = document.getElementById('stars');
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < 120; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    const size = Math.random() * 2.5 + 1;
+    star.style.cssText = `
+      width: ${size}px; height: ${size}px;
+      top: ${Math.random() * 100}%;
+      left: ${Math.random() * 100}%;
+      --d: ${Math.random() * 3 + 2}s;
+      --delay: ${Math.random() * 4}s;
+    `;
+    frag.appendChild(star);
+  }
+  container.appendChild(frag);
+})();
+
+// ==================== FIREWORKS ====================
+const canvas = document.getElementById('fireworks-canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+class Particle {
+  constructor(x, y, color, angle, speed, life, size) {
+    this.x = x; this.y = y;
+    this.color = color;
+    this.angle = angle;
+    this.speed = speed;
+    this.life = life;
+    this.maxLife = life;
+    this.size = size || 2;
+    this.gravity = 0.03;
+    this.friction = 0.98;
+  }
+  update() {
+    this.speed *= this.friction;
+    this.x += Math.cos(this.angle) * this.speed;
+    this.y += Math.sin(this.angle) * this.speed + this.life * 0.008;
+    this.life--;
+  }
+  draw(ctx) {
+    const alpha = Math.max(0, this.life / this.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = this.color;
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * alpha, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+class Firework {
+  constructor() {
+    this.particles = [];
+    this.alive = true;
+    const x = Math.random() * W * 0.6 + W * 0.2;
+    const y = Math.random() * H * 0.4 + H * 0.1;
+    const colors = [
+      '#ff6b9d', '#ff9a76', '#ffd700', '#ff69b4',
+      '#ff4500', '#ff6347', '#ffa07a', '#ff1493',
+      '#ffd700', '#ff8c00', '#ff69b4', '#ff4500',
+      '#fa8072', '#ffb6c1', '#ffc0cb', '#ffd700'
+    ];
+    const mainColor = colors[Math.floor(Math.random() * colors.length)];
+    const particleCount = Math.floor(Math.random() * 60) + 60;
+    for (let i = 0; i < particleCount; i++) {
+      const angle = (Math.PI * 2 * i) / particleCount + (Math.random() - 0.5) * 0.3;
+      const speed = Math.random() * 5 + 3;
+      const life = Math.floor(Math.random() * 40) + 50;
+      const pColor = Math.random() < 0.3 ? '#fff' : (Math.random() < 0.5 ? mainColor : colors[Math.floor(Math.random() * colors.length)]);
+      this.particles.push(new Particle(x, y, pColor, angle, speed, life, Math.random() * 2.5 + 1.5));
+    }
+  }
+  update() {
+    this.particles.forEach(p => p.update());
+    this.particles = this.particles.filter(p => p.life > 0);
+    if (this.particles.length === 0) this.alive = false;
+  }
+  draw(ctx) {
+    this.particles.forEach(p => p.draw(ctx));
+  }
+}
+
+let fireworks = [];
+let fireworkTimer = 0;
+let fireworkActive = true;
+
+function animate() {
+  ctx.fillStyle = 'rgba(10,10,26,0.15)';
+  ctx.fillRect(0, 0, W, H);
+
+  fireworkTimer++;
+  if (fireworkActive && fireworkTimer % 15 === 0) {
+    fireworks.push(new Firework());
+  }
+  if (fireworkActive && fireworkTimer % 45 === 0) {
+    for (let i = 0; i < 2; i++) fireworks.push(new Firework());
+  }
+
+  fireworks.forEach(f => { f.update(); f.draw(ctx); });
+  fireworks = fireworks.filter(f => f.alive);
+  requestAnimationFrame(animate);
+}
+animate();
+
+// ==================== SECTION 1: Title ====================
+setTimeout(() => {
+  document.getElementById('titleText').classList.add('visible');
+  document.getElementById('titleSub').classList.add('visible');
+}, 800);
+
+// ==================== SCROLL OBSERVER ====================
+const observerOptions = { threshold: 0.3 };
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.id;
+      if (id === 'section4') {
+        document.getElementById('cheerText').classList.add('visible');
+      }
+      if (id === 'section6') {
+        document.getElementById('finalText').classList.add('visible');
+        startMoneyRain();
+      }
+    }
+  });
+}, observerOptions);
+
+['section4', 'section6'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) observer.observe(el);
+});
+
+// ==================== MONEY RAIN ====================
+function startMoneyRain() {
+  const container = document.getElementById('moneyRain');
+  if (container.children.length > 0) return;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < 30; i++) {
+    const money = document.createElement('div');
+    money.className = 'money';
+    money.textContent = '💰';
+    money.style.cssText = `
+      --fall-duration: ${Math.random() * 2 + 2}s;
+      --fall-delay: ${Math.random() * 3}s;
+      --fall-x: ${Math.random() * 90}%;
+      font-size: ${Math.random() * 20 + 24}px;
+    `;
+    frag.appendChild(money);
+  }
+  container.appendChild(frag);
+}
+
+// ==================== SECTION 2: FORTUNE ====================
+const fortunes = [
+  { type: '上上签', msg: '你是这世间最温柔的人\n心怀善意，光芒万丈' },
+  { type: '上上签', msg: '你的努力终将被看见\n未来可期，前程似锦' },
+  { type: '上上签', msg: '你值得世界上所有的美好\n因为你本身就是美好' },
+  { type: '上上签', msg: '每一次坚持都算数\n你比想象中更强大' },
+  { type: '上上签', msg: '好运即将源源不断地涌向你\n做好准备哦～' },
+];
+
+const fortuneContainer = document.getElementById('fortuneContainer');
+fortunes.forEach((f, i) => {
+  const stick = document.createElement('div');
+  stick.className = 'fortune-stick';
+  stick.innerHTML = `<span class="stick-label">第${i + 1}签</span>`;
+  stick.addEventListener('click', () => {
+    document.getElementById('fortuneType').textContent = f.type;
+    document.getElementById('fortuneMsg').textContent = f.msg;
+    document.getElementById('fortuneResult').classList.add('show');
+    document.getElementById('overlay').classList.add('show');
+    stick.classList.add('shaken');
+    setTimeout(() => stick.classList.remove('shaken'), 600);
+  });
+  fortuneContainer.appendChild(stick);
+});
+
+document.getElementById('fortuneClose').addEventListener('click', () => {
+  document.getElementById('fortuneResult').classList.remove('show');
+  document.getElementById('overlay').classList.remove('show');
+});
+document.getElementById('overlay').addEventListener('click', () => {
+  document.getElementById('fortuneResult').classList.remove('show');
+  document.getElementById('giftReveal').classList.remove('show');
+  document.getElementById('wheelResult').classList.remove('show');
+  document.getElementById('overlay').classList.remove('show');
+});
+
+// ==================== SECTION 3: BLIND BOX ====================
+const gifts = [
+  { icon: '👗', name: '漂亮裙子' },
+  { icon: '👙', name: '可爱泳衣' },
+  { icon: '📿', name: '闪耀项链' },
+];
+
+const blindboxContainer = document.getElementById('blindboxContainer');
+gifts.forEach((g, i) => {
+  const box = document.createElement('div');
+  box.className = 'blindbox';
+  box.innerHTML = `<div class="box-inner">?</div>`;
+  box.addEventListener('click', () => {
+    box.classList.add('opening');
+    box.querySelector('.box-inner').textContent = g.icon;
+    setTimeout(() => {
+      box.classList.remove('opening');
+      document.getElementById('giftIcon').textContent = g.icon;
+      document.getElementById('giftName').textContent = g.name;
+      document.getElementById('giftReveal').classList.add('show');
+      document.getElementById('overlay').classList.add('show');
+    }, 800);
+  });
+  blindboxContainer.appendChild(box);
+});
+
+document.getElementById('giftClose').addEventListener('click', () => {
+  document.getElementById('giftReveal').classList.remove('show');
+  document.getElementById('overlay').classList.remove('show');
+});
+
+// ==================== SECTION 5: PRIZE WHEEL ====================
+const prizes = [
+  { name: '影石360', icon: '📷', color: '#ff6b9d' },
+  { name: '网球拍', icon: '🎾', color: '#ff9a76' },
+  { name: '一身衣服', icon: '👔', color: '#ffd700' },
+  { name: '一套护肤品', icon: '✨', color: '#a29bfe' },
+  { name: '蝰蛇V4Pro', icon: '🎮', color: '#55efc4' },
+  { name: '蔡司眼镜', icon: '👓', color: '#74b9ff' },
+];
+
+const wheelCanvas = document.getElementById('wheel-canvas');
+const wheelCtx = wheelCanvas.getContext('2d');
+const wheelSize = 300;
+const centerX = wheelSize / 2;
+const centerY = wheelSize / 2;
+const radius = wheelSize / 2 - 6;
+const sliceAngle = (Math.PI * 2) / prizes.length;
+let wheelRotation = 0;
+let isSpinning = false;
+const spinBtn = document.getElementById('spinBtn');
+const wheelPointer = document.getElementById('wheelPointer');
+
+function drawWheel(rotation) {
+  const c = wheelCtx;
+  c.clearRect(0, 0, wheelSize, wheelSize);
+
+  // Outer ring
+  c.beginPath();
+  c.arc(centerX, centerY, radius + 4, 0, Math.PI * 2);
+  c.fillStyle = '#ffd700';
+  c.fill();
+
+  // Slices
+  prizes.forEach((p, i) => {
+    const startAngle = rotation + i * sliceAngle;
+    const endAngle = startAngle + sliceAngle;
+    c.beginPath();
+    c.moveTo(centerX, centerY);
+    c.arc(centerX, centerY, radius, startAngle, endAngle);
+    c.closePath();
+    c.fillStyle = p.color;
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.3)';
+    c.lineWidth = 2;
+    c.stroke();
+
+    // Text
+    c.save();
+    c.translate(centerX, centerY);
+    c.rotate(startAngle + sliceAngle / 2);
+    c.fillStyle = '#fff';
+    c.font = 'bold 13px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center';
+    c.shadowColor = 'rgba(0,0,0,0.5)';
+    c.shadowBlur = 4;
+    c.fillText(p.name, radius * 0.62, 5);
+    c.font = '22px sans-serif';
+    c.fillText(p.icon, radius * 0.6, -8);
+    c.restore();
+  });
+
+  // Center circle
+  const grad = c.createRadialGradient(centerX, centerY, 0, centerX, centerY, 30);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(1, '#ffd700');
+  c.beginPath();
+  c.arc(centerX, centerY, 30, 0, Math.PI * 2);
+  c.fillStyle = grad;
+  c.fill();
+  c.strokeStyle = '#b8860b';
+  c.lineWidth = 3;
+  c.stroke();
+}
+drawWheel(wheelRotation);
+
+spinBtn.addEventListener('click', () => {
+  if (isSpinning) return;
+  isSpinning = true;
+  spinBtn.disabled = true;
+  wheelPointer.classList.add('spinning');
+
+  // Pick a random prize (weighted toward first few to make it feel lucky)
+  const targetIndex = Math.floor(Math.random() * prizes.length);
+  // Full spins (5-8 full rotations) + position to land on target
+  const fullSpins = (Math.floor(Math.random() * 4) + 5) * Math.PI * 2;
+  // We want the pointer (top) to point to the target slice
+  // After rotation, the slice at the top is determined by wheelRotation
+  const targetAngle = -(targetIndex * sliceAngle + sliceAngle / 2);
+  const currentNorm = wheelRotation % (Math.PI * 2);
+  let extra = targetAngle - currentNorm;
+  if (extra < 0) extra += Math.PI * 2;
+  const totalRotation = fullSpins + extra;
+
+  const startRotation = wheelRotation;
+  const startTime = performance.now();
+  const duration = 4000 + Math.random() * 1000;
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function spin(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = easeOutCubic(progress);
+    wheelRotation = startRotation + totalRotation * eased;
+    drawWheel(wheelRotation);
+
+    if (progress < 1) {
+      requestAnimationFrame(spin);
+    } else {
+      // Done
+      wheelRotation = wheelRotation % (Math.PI * 2);
+      isSpinning = false;
+      spinBtn.disabled = false;
+      wheelPointer.classList.remove('spinning');
+
+      // Show result
+      document.getElementById('prizeIcon').textContent = prizes[targetIndex].icon;
+      document.getElementById('prizeName').textContent = prizes[targetIndex].name;
+      document.getElementById('wheelResult').classList.add('show');
+      document.getElementById('overlay').classList.add('show');
+    }
+  }
+  requestAnimationFrame(spin);
+});
+
+document.getElementById('prizeClose').addEventListener('click', () => {
+  document.getElementById('wheelResult').classList.remove('show');
+  document.getElementById('overlay').classList.remove('show');
+});
+
+// Also close modals on overlay click
+document.getElementById('overlay').addEventListener('click', function() {
+  document.getElementById('fortuneResult').classList.remove('show');
+  document.getElementById('giftReveal').classList.remove('show');
+  document.getElementById('wheelResult').classList.remove('show');
+  this.classList.remove('show');
+});
+</script>
+</body>
+</html>
